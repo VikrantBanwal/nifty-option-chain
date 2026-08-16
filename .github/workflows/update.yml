@@ -4,10 +4,12 @@ on:
   workflow_dispatch:
 
   schedule:
-    - cron: "*/5 * * * 1-5"
+    # Every 5 minutes, Mon-Fri, 03:00-10:55 UTC (08:30-16:25 IST)
+    # covering NSE market hours 09:15-15:30 IST with a small buffer.
+    - cron: "*/5 3-10 * * 1-5"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   update-nifty:
@@ -26,19 +28,11 @@ jobs:
       - name: Install dependencies
         run: |
           pip install --upgrade pip
-          pip install nselib pandas
+          pip install requests gspread
 
-      - name: Fetch NIFTY option chain
+      - name: Fetch NIFTY option chain and update Google Sheet
+        env:
+          GSHEET_CREDENTIALS: ${{ secrets.GSHEET_CREDENTIALS }}
+          GSHEET_ID: ${{ secrets.GSHEET_ID }}
         run: |
           python fetch_nifty.py
-
-      - name: Commit updated data
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git add data/nifty.json
-
-          git diff --cached --quiet || git commit -m "Update NIFTY option chain"
-
-          git push
