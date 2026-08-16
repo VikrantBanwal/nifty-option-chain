@@ -1,37 +1,102 @@
+import requests
 import json
-import os
-from datetime import datetime, timezone
+import time
 
-from nselib import derivatives
+print("TEST 1: Python started", flush=True)
 
+url = "https://www.nseindia.com/"
 
-def main():
-    print("Fetching NIFTY option chain...")
+headers = {
+    "User-Agent": (
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/149.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+}
 
-    df = derivatives.nse_live_option_chain(
-        symbol="NIFTY",
-        oi_mode="compact"
+print("TEST 2: Requesting NSE homepage...", flush=True)
+
+session = requests.Session()
+
+response = session.get(
+    url,
+    headers=headers,
+    timeout=20
+)
+
+print(
+    "TEST 3: NSE response:",
+    response.status_code,
+    flush=True
+)
+
+print(
+    "TEST 4: Response size:",
+    len(response.text),
+    flush=True
+)
+
+print(
+    "TEST 5: Cookies:",
+    session.cookies.get_dict(),
+    flush=True
+)
+
+print("TEST 6: Requesting option-chain API...", flush=True)
+
+api_url = "https://www.nseindia.com/api/option-chain-indices?symbol=NIFTY"
+
+api_headers = {
+    **headers,
+    "Accept": "application/json, text/plain, */*",
+    "Referer": "https://www.nseindia.com/option-chain",
+}
+
+api_response = session.get(
+    api_url,
+    headers=api_headers,
+    timeout=20
+)
+
+print(
+    "TEST 7: API response:",
+    api_response.status_code,
+    flush=True
+)
+
+print(
+    "TEST 8: API response size:",
+    len(api_response.text),
+    flush=True
+)
+
+print(
+    "TEST 9: First 200 characters:",
+    api_response.text[:200],
+    flush=True
+)
+
+if api_response.status_code != 200:
+    raise Exception(
+        f"NSE API failed with HTTP {api_response.status_code}"
     )
 
-    print("Rows received:", len(df))
-    print(df.head())
+data = api_response.json()
 
-    # Convert dataframe to JSON-friendly records
-    records = df.to_dict(orient="records")
+print("TEST 10: JSON parsed successfully", flush=True)
 
-    output = {
-        "symbol": "NIFTY",
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-        "rows": records
-    }
+print(
+    "Underlying:",
+    data.get("records", {}).get("underlyingValue"),
+    flush=True
+)
 
-    os.makedirs("data", exist_ok=True)
+print(
+    "Number of option rows:",
+    len(data.get("records", {}).get("data", [])),
+    flush=True
+)
 
-    with open("data/nifty.json", "w", encoding="utf-8") as f:
-        json.dump(output, f, indent=2, default=str)
-
-    print("Saved data/nifty.json")
-
-
-if __name__ == "__main__":
-    main()
+print("SUCCESS: NSE is reachable from GitHub Actions.", flush=True)
